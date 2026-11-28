@@ -81,8 +81,8 @@
 
 **Kümeleme (her yeni bildirimde):**
 1. `text` embedding'e çevrilir (`pooling: "mean", normalize: true`).
-2. Kayıtlı tüm bildirimlerle cosine benzerliği hesaplanır.
-3. En yüksek skor ≥ **0.70** ise o bildirimin kümesine eklenir. Eşik mock veriyle ayarlanır ve tek bir sabitte durur.
+2. Her kümenin merkezine (bildirim vektörlerinin ortalaması) cosine benzerliği hesaplanır.
+3. En yüksek skor ≥ **0.60** ise o kümeye eklenir. Eşik mock veriyle ayarlandı ve tek bir sabitte (`SIMILARITY_THRESHOLD`) duruyor.
 4. Değilse yeni küme açılır, başlığı ilk bildirimin metni olur.
 
 **Öncelik skoru (`priority()` tek fonksiyon):**
