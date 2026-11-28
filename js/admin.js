@@ -6,7 +6,18 @@ const $ = (id) => document.getElementById(id);
 const list = $("cluster-list");
 const statusFilter = $("filter-status");
 const buildingFilter = $("filter-building");
+const sortOrder = $("sort-order");
 const dialog = $("detail");
+
+// Listeyi sıralama seçenekleri. Sunucu önceliğe göre sıralı gönderir; diğerleri burada yapılır.
+const time = (iso) => new Date(iso).getTime();
+const SORTERS = {
+  priority: (a, b) => b.priority - a.priority,
+  "count-desc": (a, b) => b.reportIds.length - a.reportIds.length || b.priority - a.priority,
+  "count-asc": (a, b) => a.reportIds.length - b.reportIds.length || b.priority - a.priority,
+  newest: (a, b) => time(b.lastSeen) - time(a.lastSeen),
+  oldest: (a, b) => time(a.firstSeen) - time(b.firstSeen),
+};
 
 const STATUS_LABEL = { open: "Açık", in_progress: "İşlemde", resolved: "Çözüldü" };
 const CATEGORY_LABEL = {
@@ -132,7 +143,13 @@ function renderStats(s) {
 // ---------------------------------------------------------------------------
 
 function renderList(clusters) {
-  const shown = clusters.filter((c) => !buildingFilter.value || c.building === buildingFilter.value);
+  const sorter = SORTERS[sortOrder.value] || SORTERS.priority;
+  const shown = clusters
+    .filter((c) => !buildingFilter.value || c.building === buildingFilter.value)
+    // Çözülmüş kümeler her sıralamada en altta
+    .sort((a, b) => (a.status === "resolved") - (b.status === "resolved") || sorter(a, b));
+  // Öncelik barı göreceli: listedeki en yüksek puanlı küme tam dolu
+  const maxPriority = Math.max(1, ...shown.map((c) => c.priority));
   $("list-empty").hidden = shown.length > 0;
   list.replaceChildren(
     ...shown.map((c) => {
@@ -145,8 +162,8 @@ function renderList(clusters) {
       const meta = el("small", "", `${CATEGORY_LABEL[c.category] || c.category} · ${c.building} · `);
       meta.append(el("span", `status-pill ${c.status}`, STATUS_LABEL[c.status]));
       const prog = el("progress");
-      prog.max = 100;
-      prog.value = Math.min(c.priority, 100);
+      prog.max = maxPriority;
+      prog.value = c.priority;
       prog.title = `Öncelik puanı: ${c.priority}`;
       a.append(header, meta, prog);
       a.addEventListener("click", () => openDetail(c.id));
@@ -230,6 +247,7 @@ for (const b of dialog.querySelectorAll("[data-status]")) {
 
 statusFilter.addEventListener("change", render);
 buildingFilter.addEventListener("change", render);
+sortOrder.addEventListener("change", render);
 
 await init((p) => ($("model-status").textContent = p < 100 ? `Sunucu hazırlanıyor… %${p}` : ""));
 await render();
