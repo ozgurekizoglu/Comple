@@ -7,7 +7,7 @@ const suggestion = document.getElementById("suggestion");
 const status = document.getElementById("model-status");
 const textInput = form.elements.text;
 
-await init((p) => (status.textContent = p < 100 ? `AI modeli yükleniyor… %${p}` : ""));
+await init((p) => (status.textContent = p < 100 ? `Sunucu hazırlanıyor… %${p}` : ""));
 form.querySelector("button").disabled = false;
 
 // Yazmayı bıraktıktan 500 ms sonra benzer bildirim önerisi

@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "campus-pulse",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8000"],
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["server.py"],
       "port": 8000
     }
   ]

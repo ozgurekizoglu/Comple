@@ -11,29 +11,33 @@ Bu dosya, projede çalışan Claude oturumunun bilmesi gerekenleri toplar. Claud
 Campus Pulse: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birleştiren (aynı sorunu farklı cümlelerle bildirenleri tek kümede toplayan) ve yönetime öncelik sırasıyla gösteren sistem.
 
 **Kesin kısıtlar (kullanıcı kararı, değiştirme):**
-- **Backend yok, harici veritabanı yok, tamamen mock veri.** Sadece tarayıcıda çalışan web app.
-- Öğrenci ayrı bir uygulama indirmeyecek: sistem ileride **okulun kendi uygulamasına** REST API olarak ya da doğrudan gömülerek bağlanacak. Bu yüzden bütün mantık tek modülde (`js/core.js`), arayüz sadece onu çağırır.
-- npm / build adımı yok. Düz HTML + CSS + vanilla JS (ES modules). Stil: Pico.css (CDN).
+- **Harici veritabanı yok, tamamen mock veri.** Veri sunucuda tek bir JSON dosyasında (`.data/state.json`, git'e girmez).
+- **Kümeleme sunucuda yapılır (2026-11-28, Fatih'in kararı).** Öğrencinin cihazı sadece bildirimi gönderir; model indirmez, veri tutmaz. Neden: öğrenci 120 MB model indirmek zorunda kalıyordu, veri her cihazın kendi localStorage'ındaydı (telefondan gelen bildirim panele ulaşamıyordu) ve öğrencinin tarayıcısı herkesin bildirimlerini tutuyordu. Bu, ROADMAP Bölüm 8'deki "Yol A" (REST API).
+- Öğrenci ayrı bir uygulama indirmeyecek: sistem ileride **okulun kendi uygulamasına** REST API olarak bağlanacak. Endpoint'ler `server.py` başında listeli.
+- Tarayıcı tarafında npm / build adımı yok. Düz HTML + CSS + vanilla JS (ES modules). Stil: Pico.css (CDN).
 
 ## Mimari
-- `js/core.js` — **tüm iş mantığı, DOM'a dokunmaz.** Dışa açık fonksiyonların imzaları sabit (ROADMAP Bölüm 3); her biri ileride bir REST endpoint'e karşılık geliyor. **İmzaları değiştirme**, gerekiyorsa önce kullanıcıya sor.
-  - `init(onProgress)`, `submitReport({text, location, category})`, `findSimilar(text)`, `listClusters({status})`, `getCluster(id)`, `updateStatus(id, status)`, `getStats()`, `resetDemo()`
-- `js/mock-data.js` — 41 Türkçe mock bildirim (8 tekrar eden sorun × 4–5 ifade + 7 tekil). `hoursAgo` alanı yükleme anına göre tarih üretir.
+- `server.py` — **tüm iş mantığı ve veri:** embedding (fastembed), kümeleme, Claude kararı, öncelik, saklama, REST API (`/api/v1/...`) ve statik dosyalar. Nokta ile başlayan yolları (`.env`, `.data`, `.models`, `.git`) dışarı vermez.
+- `js/core.js` — ince istemci, DOM'a dokunmaz. Her fonksiyon bir endpoint çağırır. ROADMAP Bölüm 3'teki isimler aynı; **hepsi artık Promise döner** (`listClusters`, `getCluster`, `updateStatus`, `getStats` dahil, `await` ile çağır).
+  - `init(onProgress)`, `submitReport({text, location, category})`, `findSimilar(text)`, `listClusters({status})`, `getCluster(id)`, `updateStatus(id, status)`, `getStats()`, `resetDemo(onProgress)`, `onChange(callback)`
+  - `onChange`: `/api/v1/status`'taki `version`'ı 1.5 sn'de bir yoklar, değişince callback'i çağırır. Panel canlı güncellemeyi bununla yapar (eski `storage` olayının yerine; başka cihazdan gelen bildirimi de görür).
+- `mock_reports.json` — 41 Türkçe mock bildirim (8 tekrar eden sorun × 4–5 ifade + 7 tekil). `hoursAgo` alanı yükleme anına göre tarih üretir.
 - `report.html` + `js/report.js` — öğrenci ekranı (okulun app'indeki "Sorun Bildir" ekranının taklidi).
 - `admin.html` + `js/admin.js` — yönetim paneli.
 - `index.html` — iki sayfaya link + "Demo'yu sıfırla".
-- Veri `localStorage`'da (`campus-pulse-v1` anahtarı). `core.js` her çağrıda oradan okur; iki sekme aynı veriyi görür ve panel `storage` olayıyla canlı güncellenir.
 
-## core.js'te verilmiş kararlar (neden böyle)
-- **Embedding:** transformers.js (CDN, `@huggingface/transformers@3`) + `Xenova/paraphrase-multilingual-MiniLM-L12-v2`, `dtype: "q8"`, mean pooling + normalize. Tamamen tarayıcıda çalışır.
+## server.py'de verilmiş kararlar (neden böyle)
+- **Embedding:** fastembed + `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (tarayıcıda kullanılan modelin aynısı), normalize. İlk açılışta ~240 MB `.models/` klasörüne iner, sonra bildirim başına ~20 ms.
 - **Kümeleme:** yeni bildirim, her kümenin **merkezine** (bildirim vektörlerinin ortalaması) cosine ile karşılaştırılır. Önce "en yakın tek bildirim" denendi; zincirleme yanlış birleşmeler yaptığı için merkeze geçildi.
-- **Eşik:** `SIMILARITY_THRESHOLD = { model: 0.6, fallback: 0.33 }`. Mock veriyle ölçüldü: model için 0.58'de yanlış birleşmeler başlıyor, 0.65'te aynı sorunlar bölünüyor. 0.60'ta 41 bildirim → 19 küme (ideal 15).
-- **Yedek:** model yüklenemezse `embed()` kelime + harf üçlüsü hash vektörüne düşer (aynı cosine yolu, daha az akıllı). Hangi yöntemle kaydedildiği `state.embedder`'da tutulur; yöntem değişirse mock veri yeniden embed edilir.
-- **Öncelik:** `20·log2(1+bildirim) + kategori ağırlığı + aciliyet (+20) + 5·son 24 saatteki bildirim`. `listClusters` okuma anında yeniden hesaplar.
+- **Yapay zekâ kararı (`decide()`):** API anahtarı varsa en yakın 5 küme (skoru eşiğin yarısından büyük olanlar) başlık + son 3 örnek bildirimle Claude Haiku 5.5'e gider; model `match` (küme id ya da null), `category`, `title` döndürür. Yeni kümenin başlığı modelin yazdığı kısa başlık olur. Claude çağrısı kilit dışında yapılır. Neden: embedding skorlarında doğru eşleşmeler (Wi-Fi kümeleri 0.56–0.60) ile yanlışlar (asansör ↔ su sebili 0.57) aynı aralıkta, hiçbir eşik ikisini ayıramıyor.
+- **Yedek (eşik):** anahtar yoksa ya da Claude hata verirse `SIMILARITY_THRESHOLD = 0.6`. Mock veriyle ölçüldü: 0.58'de yanlış birleşmeler başlıyor, 0.65'te aynı sorunlar bölünüyor. Her bildirimde `decidedBy: "llm" | "threshold"` tutulur; `state.judge` mock verinin hangi yöntemle kümelendiğini tutar, açılışta değişmişse mock veri yeniden kümelenir.
+- **Öncelik:** `20·log2(1+bildirim) + kategori ağırlığı + aciliyet (+20) + 5·son 24 saatteki bildirim`. Kümeler listelenirken yeniden hesaplanır.
 - Çözülmüş (`resolved`) bir kümeye yeni benzer bildirim gelirse küme tekrar `open` olur.
-- Kategori boşsa metinden anahtar kelimeyle tahmin edilir (`CATEGORY_KEYWORDS`).
+- Kategori boşsa Claude'un kategorisi, o da yoksa anahtar kelime tahmini (`CATEGORY_KEYWORDS`) kullanılır.
 
-**Bilinen zayıflıklar (model sınırı):** "Kütüphanede priz yok" kütüphane Wi-Fi kümesine katılıyor; projeksiyon bildirimleri 3 + 2 olarak iki kümeye bölünüyor. Kabul edildi, demoda bilinçli olarak bu örneklerden kaçınılabilir.
+**Yapay zekâ kararıyla ölçüm (2026-11-28):** 41 bildirim → 17 küme (ideal 15), **yanlış birleştirme yok**. Kütüphane Wi-Fi 5/5 tek kümede, priz ayrı. Ayrı kalan 2 bildirim: oda numarası yazmayan "B blok 2. kattaki sınıfta görüntü gelmiyor" ve "D bloğun giriş katındaki lavabolar" (1. kat ile aynı yer mi belirsiz). Bildirim başına ~1.5 sn.
+
+**Bilinen zayıflıklar (sadece eşik yönteminde, yapay zekâ kapalıyken):** "Kütüphanede priz yok" kütüphane Wi-Fi kümesine katılıyor; projeksiyon bildirimleri 3 + 2 olarak iki kümeye bölünüyor. Yapay zekâ açıkken bu sorunlar yok.
 
 ## Mevcut durum
 **Bitti ve tarayıcıda doğrulandı:**
@@ -43,7 +47,7 @@ Campus Pulse: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre**
 
 **Sıradaki işler (öncelik sırasıyla):**
 1. `admin.js`: kümeye tıklayınca detay (içindeki bildirimler, her birinin `score` benzerlik değeri, tarih)
-2. `admin.js`: durum butonları (Açık → İşlemde → Çözüldü) — `updateStatus` sonrası `render()` çağır (`storage` olayı aynı sekmede tetiklenmez)
+2. `admin.js`: durum butonları (Açık → İşlemde → Çözüldü) — `await updateStatus(...)` (değişikliği `onChange` de yakalar, ama hemen görünsün diye ardından `render()` çağır)
 3. `admin.js`: durum filtresi (`listClusters({ status })`)
 4. Yeni/güncellenen kümeye vurgu: `.cluster.flash` sınıfı `css/style.css`'te hazır, sadece eklenmesi lazım
 5. `report.js`: öneride bildirim sayısını da göster (`findSimilar` zaten `reportCount` döndürüyor)
@@ -51,21 +55,24 @@ Campus Pulse: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre**
 
 ## Çalıştırma ve doğrulama
 ```bash
-python3 -m http.server 8000
+.venv/bin/python server.py     # ilk kez: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
-- `file://` ile açılmaz (ES modules). Port doluysa (`Address already in use`) başka port kullan: `python3 -m http.server 8001`.
-- **İlk açılışta model ~120 MB iner, birkaç dakika sürer**; sonra tarayıcı önbelleğinden saniyeler içinde açılır. Yeni bilgisayarda demodan önce mutlaka bir kez aç.
-- Temiz başlangıç: `index.html`'deki "Demo'yu sıfırla" ya da konsolda `localStorage.clear()` + yenile.
+- API anahtarı `.env` dosyasında (`ANTHROPIC_API_KEY=...`, git'e girmez). Sunucu açılışta yapay zekâ kararının AÇIK/KAPALI olduğunu yazar.
+- Anahtar yoksa sunucu yine çalışır, kümelemeyi eşik yöntemiyle yapar.
+- Telefondan deneme: telefon aynı Wi-Fi'da (ya da laptop telefonun hotspot'unda) iken `http://<laptop-ip>:8000/report.html`. Ağ cihazları birbirinden ayırıyorsa: `cloudflared tunnel --url http://localhost:8000`.
+- `file://` ile açılmaz (ES modules). Port doluysa (`Address already in use`) başka port kullan: `PORT=8001 .venv/bin/python server.py`.
+- **İlk açılışta sunucu embedding modelini (~240 MB) indirir ve mock veriyi Claude'dan geçirir (~1 dk)**; sonra saniyeler içinde açılır. Yeni bilgisayarda demodan önce mutlaka bir kez çalıştır.
+- Temiz başlangıç: `index.html`'deki "Demo'yu sıfırla" ya da sunucuyu durdurup `.data/` klasörünü silmek.
 - Hızlı kontrol (tarayıcı konsolu):
   ```js
   const core = await import('/js/core.js');
-  core.listClusters().map(c => `${c.title} (${c.reportIds.length}) p=${c.priority}`);
+  (await core.listClusters()).map(c => `${c.title} (${c.reportIds.length}) p=${c.priority}`);
   await core.findSimilar('2. kattaki B sınıfında görüntü gelmiyor');
   ```
 - Değişiklikten sonra `report.html` ve `admin.html`'i iki sekmede açıp bir bildirim gönder, panelde sayacın arttığını gör.
 
 ## Kod kuralları
 - Kullanıcıdan gelen metni DOM'a **`textContent` ile** yaz, `innerHTML` ile değil (XSS).
-- Yeni bağımlılık ya da build aracı ekleme. CDN dışında bir şey gerekmez.
-- Dosya sahipliği (birleştirme çakışmasın diye): A → `js/core.js`, `js/mock-data.js`; B → HTML, CSS, `js/report.js`, `js/admin.js`.
+- Tarayıcı tarafına yeni bağımlılık ya da build aracı ekleme (CDN yeter). Sunucu tarafında tek bağımlılık `anthropic` (requirements.txt).
+- Dosya sahipliği (birleştirme çakışmasın diye): A → `server.py`, `js/core.js`, `mock_reports.json`; B → HTML, CSS, `js/report.js`, `js/admin.js`.
 - Git: tek dal `main`, GitHub'daki private repo. Küçük ve sık commit; push etmeden önce sayfaların açıldığını kontrol et.
