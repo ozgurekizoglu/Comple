@@ -1,109 +1,97 @@
-# Campus Pulse — 2.5 Saatlik Hackathon Roadmap
+# Campus Pulse — 2 Saatlik Hackathon Roadmap (2 kişi, sadece web app)
 
 > **Tema:** AI for Campus
-> **Fikir:** Öğrencilerin kampüs sorun bildirimlerini semantik olarak birleştiren (deduplication), kümeleyen ve yönetime öncelik sırasıyla gösteren sistem.
-> **Ana ilke:** Campus Pulse **ayrı bir öğrenci uygulaması değildir.** Okulun mevcut uygulamasına bağlanan bir **arka uç servisidir (API-first)**. Öğrenci yalnızca okulun uygulamasını kullanır; bizim sistemimiz arka planda çalışır.
+> **Fikir:** Öğrencilerin kampüs sorun bildirimlerini anlamlarına göre birleştiren (aynı sorunu farklı cümlelerle bildirenleri tek kayıtta toplayan), kümeleyen ve yönetime öncelik sırasıyla gösteren sistem.
+> **Kısıtlar:** 2 kişi · 120 dakika · **backend yok, harici veritabanı yok, tamamen mock veri.**
+> **Ana ilke:** Campus Pulse ayrı bir öğrenci uygulaması olarak düşünülmüyor. Bugün tarayıcıda çalışan bir web app olarak yapılıyor, ama bütün mantık **tek bir modülde (`core.js`)** duruyor. Bu modül ileride okulun app'ine ya REST API'ye taşınarak ya da doğrudan gömülerek bağlanacak. Öğrenci okulun uygulaması dışında hiçbir şey indirmeyecek.
 
 ---
 
 ## 1. Mimari (bir bakışta)
 
 ```
-┌────────────────────────┐        REST / JSON         ┌──────────────────────────────┐
-│  Okulun mevcut app'i   │  ───────────────────────▶  │   Campus Pulse API (FastAPI) │
-│  (mobil / web)         │   X-API-Key + student_ref  │                              │
-│  "Sorun Bildir" ekranı │  ◀───────────────────────  │  1. Metni embedding'e çevir   │
-└────────────────────────┘   cluster_id, durum, vb.   │  2. Vektör DB'de en yakın     │
-                                                      │     kümeyi bul               │
-┌────────────────────────┐                            │  3. Benzerse birleştir,       │
-│  Yönetim Paneli        │  ◀── GET /clusters ──────  │     değilse yeni küme aç     │
-│  (bizim demo paneli    │                            │  4. Öncelik skorunu güncelle  │
-│   veya okulun admin'i) │                            └──────────────┬───────────────┘
-└────────────────────────┘                                           │
-                                                      ┌──────────────▼───────────────┐
-                                                      │ ChromaDB (vektör)  + SQLite   │
-                                                      └──────────────────────────────┘
+┌──────────────────────────────┐          ┌──────────────────────────────┐
+│ report.html                  │          │ admin.html                   │
+│ "Okulun app'i" ekranı (taklit)│          │ Yönetim paneli               │
+│ Öğrenci sorun bildirir        │          │ Önceliğe göre kümeler        │
+└──────────────┬───────────────┘          └──────────────┬───────────────┘
+               │  submitReport()                          │  listClusters(), updateStatus()
+               ▼                                          ▼
+        ┌────────────────────────────────────────────────────────┐
+        │ core.js — TÜM İŞ MANTIĞI (DOM'a dokunmaz)               │
+        │  1. Metni embedding'e çevir (transformers.js, tarayıcıda)│
+        │  2. Kayıtlı bildirimlerle cosine benzerliği hesapla      │
+        │  3. Benzerse kümeye ekle, değilse yeni küme aç           │
+        │  4. Öncelik skorunu güncelle                             │
+        └──────────────────────────┬─────────────────────────────┘
+                                   ▼
+                    localStorage (vektörler + kümeler)
+                    ilk açılışta mock-data.js ile doldurulur
 ```
 
-**Neden bu şekilde?**
-- Okulun app'i sadece 2-3 endpoint çağırır → entegrasyon maliyeti çok düşük.
-- Öğrenci kimliği okul sisteminden gelir (`student_ref`), bizde ayrıca login yok.
-- Yönetim paneli de aynı API'yi kullanır; okul isterse kendi admin paneline gömer.
+**Neden böyle?**
+- Sunucu, veritabanı ve API anahtarı yok. AI modeli tarayıcıda çalışıyor, yani **gerçek semantik benzerlik** var, sahte değil.
+- İki sayfa aynı `localStorage`'ı paylaşıyor. Biri öğrenci, biri yönetim ekranı olarak iki sekmede açıldığında panel **canlı güncelleniyor**, bu da demoda çok iyi görünüyor.
+- `core.js` fonksiyonları ileride gelecek REST endpoint'lerle birebir eşleşiyor (Bölüm 3). Okula geçiş "UI'ı yeniden yaz" değil, "bu fonksiyonları sunucuya taşı" demek.
 
 ---
 
-## 2. Teknoloji Seçimi (hız odaklı, kararlar kesin)
+## 2. Teknoloji (kararlar kesin, tartışmaya vakit yok)
 
-| Katman | Seçim | Neden |
+| Konu | Seçim | Neden |
 |---|---|---|
-| API | **Python + FastAPI** | Otomatik OpenAPI/Swagger dokümanı → okulun geliştiricilerine direkt verilebilir |
-| Embedding | **sentence-transformers** `paraphrase-multilingual-MiniLM-L12-v2` | Türkçe destekli, lokal çalışır, API key gerekmez, hızlı |
-| Vektör DB | **ChromaDB** (embedded, dosyaya yazar) | Kurulum yok, `pip install` yeterli |
-| İlişkisel veri | **SQLite** (SQLModel veya düz `sqlite3`) | Küme/bildirim meta verisi için |
-| (Opsiyonel) LLM | Claude Haiku (`claude-haiku-5-5`) | Küme başlığı özetleme + kategori/aciliyet çıkarımı. **Yoksa kural tabanlı fallback.** |
-| Yönetim paneli | **Tek HTML sayfası** (FastAPI'den servis edilir, vanilla JS + fetch) | Build adımı yok |
-| Demo "okul app'i" | **Tek HTML form** (okulun app'ini simüle eder) | Entegrasyonu canlı göstermek için |
+| Arayüz | **Düz HTML + CSS + vanilla JS (ES modules)** | Build adımı ve npm yok, dosyayı kaydet ve yenile |
+| Stil | **Pico.css** (CDN, tek satır) | Sıfır uğraşla düzgün görünüm |
+| Embedding | **transformers.js** (CDN) + `Xenova/paraphrase-multilingual-MiniLM-L12-v2` | Türkçe destekliyor, tamamen tarayıcıda çalışıyor |
+| Vektör arama | **Kendi cosine fonksiyonumuz** (~10 satır) | 100'den az bildirim için vektör DB gereksiz |
+| Saklama | **localStorage** | Backend yok, sayfa yenilense de veri kalıyor |
+| Çalıştırma | `python3 -m http.server 8000` | ES modules `file://` ile çalışmaz, yerel sunucu şart |
+
+**Yedek plan (model inmezse):** `core.js` içinde `embed()` fonksiyonu kelime tabanlı bir benzerliğe düşer (normalize edilmiş kelime kümesi + Jaccard). Demo yine çalışır, sadece daha az akıllı olur.
 
 ---
 
-## 3. API Sözleşmesi (İLK 15 DAKİKADA DONDURULACAK)
+## 3. `core.js` Sözleşmesi (İLK 10 DAKİKADA DONDURULACAK)
 
-Tüm istekler `X-API-Key: <okulun anahtarı>` başlığı taşır. Okulun app'i sunucudan sunucuya çağırır.
+İki kişi bu imzalar üzerinden paralel çalışır. B, A bitirene kadar aynı imzalı sahte fonksiyonlar kullanır.
 
-### `POST /api/v1/reports` — Yeni bildirim
-```json
-// istek
-{
-  "student_ref": "hash_8f3a...",        // okulun verdiği anonim öğrenci kimliği
-  "text": "B-204'te projeksiyon açılmıyor",
-  "location": "B Blok / 204",           // opsiyonel
-  "category": "teknik",                 // opsiyonel, boşsa biz tahmin ederiz
-  "source": "school_app"                // school_app | web | kiosk
-}
-// cevap 201
-{
-  "report_id": "r_123",
-  "cluster_id": "c_45",
-  "is_duplicate": true,
-  "similar_count": 7,
-  "cluster_title": "B blok 2. kat projeksiyon arızası",
-  "status": "open",
-  "message": "Bu sorun daha önce 6 kişi tarafından bildirildi, önceliği yükseltildi."
-}
+| `core.js` fonksiyonu | Dönen değer | İleride okul entegrasyonundaki karşılığı |
+|---|---|---|
+| `await init(onProgress)` | model yüklenir, ilk açılışta mock veri embed edilir | sunucu açılışı |
+| `await submitReport({ text, location, category })` | `{ reportId, clusterId, isDuplicate, similarCount, clusterTitle, message }` | `POST /api/v1/reports` |
+| `await findSimilar(text)` | en benzer 3 küme `[{ clusterId, title, score }]` | `POST /api/v1/reports/similar` |
+| `listClusters({ status })` | önceliğe göre sıralı küme dizisi | `GET /api/v1/clusters` |
+| `getCluster(clusterId)` | küme + içindeki tüm bildirimler | `GET /api/v1/clusters/{id}` |
+| `updateStatus(clusterId, status)` | güncellenmiş küme | `PATCH /api/v1/clusters/{id}` |
+| `getStats()` | `{ total, open, byCategory }` | `GET /api/v1/stats` |
+| `resetDemo()` | localStorage temizlenir, mock veri yeniden yüklenir | (sadece demo) |
+
+**Veri şekli:**
+```js
+// report
+{ id, text, location, category, createdAt, clusterId, vector /* number[] */ }
+// cluster
+{ id, title, category, location, reportIds: [], status: "open"|"in_progress"|"resolved",
+  priority, firstSeen, lastSeen }
 ```
-
-### `GET /api/v1/reports/{report_id}` — Öğrencinin kendi bildiriminin durumu
-### `GET /api/v1/clusters?sort=priority&status=open` — Yönetim paneli listesi
-```json
-[{ "cluster_id": "c_45", "title": "...", "category": "teknik", "location": "B Blok",
-   "report_count": 7, "priority_score": 86.4, "status": "open",
-   "first_seen": "...", "last_seen": "...", "sample_reports": ["...", "..."] }]
-```
-### `GET /api/v1/clusters/{cluster_id}` — Küme detayı + tüm bildirimler
-### `PATCH /api/v1/clusters/{cluster_id}` — Durum güncelle (`open | in_progress | resolved`)
-### `POST /api/v1/reports/similar` — (Opsiyonel) Öğrenci yazarken "Bu sorun zaten bildirildi mi?" önerisi
-### `GET /api/v1/stats` — Kategori/konum bazlı özet (panel üst kartları)
-
-> Okulun geliştiricisine verilecek tek şey: **API base URL + API key + `/docs` (Swagger) linki.**
 
 ---
 
 ## 4. Çekirdek Algoritma
 
-**Kümeleme (online, artımlı — her bildirimde):**
-1. `text` (+ varsa `location`) birleştirilip embedding'e çevrilir.
-2. Chroma'da **en yakın 5 bildirim** aranır (cosine).
-3. En yakın benzerlik ≥ **0.72** (demo verisiyle ayarlanacak) **ve** konum çelişmiyorsa → o bildirimin kümesine eklenir.
-4. Değilse yeni küme açılır; küme başlığı = ilk bildirim metni (LLM varsa özet).
+**Kümeleme (her yeni bildirimde):**
+1. `text` embedding'e çevrilir (`pooling: "mean", normalize: true`).
+2. Kayıtlı tüm bildirimlerle cosine benzerliği hesaplanır.
+3. En yüksek skor ≥ **0.70** ise o bildirimin kümesine eklenir. Eşik mock veriyle ayarlanır ve tek bir sabitte durur.
+4. Değilse yeni küme açılır, başlığı ilk bildirimin metni olur.
 
-**Öncelik skoru:**
+**Öncelik skoru (`priority()` tek fonksiyon):**
 ```
-priority = report_count_ağırlığı * log(1 + report_count)
-         + kategori_ağırlığı          (erişilebilirlik/güvenlik > teknik > yemekhane > diğer)
-         + aciliyet_bonusu            ("acil", "tehlikeli", "kırık", "su basmış" vb. anahtar kelime / LLM)
-         + tazelik                    (son 24 saatte gelen bildirim sayısı)
+priority = 20 * log2(1 + bildirim_sayısı)
+         + kategori_ağırlığı   (güvenlik 30, erişilebilirlik 25, teknik 15, wifi 15, yemekhane 10, diğer 5)
+         + aciliyet_bonusu     (metinde "acil", "tehlike", "kırık", "su bas", "yangın", "düştü" → +20)
+         + tazelik             (son 24 saatteki bildirim sayısı × 5)
 ```
-Formül tek bir fonksiyonda (`priority.py`) durur; demo sırasında ağırlıklar kolayca ayarlanır.
 
 ---
 
@@ -112,114 +100,118 @@ Formül tek bir fonksiyonda (`priority.py`) durur; demo sırasında ağırlıkla
 ```
 Okulhackathon/
 ├── ROADMAP.md
-├── README.md                  # kurulum + entegrasyon rehberi (okul geliştiricisi için)
-├── requirements.txt
-├── app/
-│   ├── main.py                # FastAPI app, router'lar, static dosyalar
-│   ├── api.py                 # endpoint'ler
-│   ├── auth.py                # X-API-Key kontrolü
-│   ├── embeddings.py          # model yükleme + encode
-│   ├── clustering.py          # en yakın komşu + küme atama
-│   ├── priority.py            # öncelik skoru
-│   ├── llm.py                 # (opsiyonel) başlık/kategori, fallback'li
-│   ├── db.py                  # SQLite modelleri
-│   └── schemas.py             # Pydantic istek/cevap modelleri
-├── static/
-│   ├── admin.html             # yönetim paneli
-│   └── school_app_demo.html   # okul app'i simülasyonu
-├── scripts/
-│   └── seed.py                # ~60 gerçekçi Türkçe bildirimle demo verisi
-└── data/                      # chroma + sqlite dosyaları (.gitignore)
+├── README.md            # çalıştırma + okula entegrasyon notu
+├── index.html           # iki sayfaya link + "Demo'yu sıfırla" butonu
+├── report.html          # öğrenci ekranı (okul app'i taklidi, mobil görünüm)
+├── admin.html           # yönetim paneli
+├── css/style.css        # Pico üstüne küçük eklemeler
+└── js/
+    ├── core.js          # [A] tüm mantık: embed, kümeleme, öncelik, saklama
+    ├── mock-data.js     # [A] ~40 Türkçe mock bildirim
+    ├── report.js        # [B] öğrenci ekranı davranışı
+    └── admin.js         # [B] panel davranışı
 ```
+
+**Dosya sahipliği:** A `core.js` ve `mock-data.js` dosyalarına, B HTML, CSS, `report.js` ve `admin.js` dosyalarına dokunur. Böylece merge çakışması olmaz.
 
 ---
 
-## 6. Zaman Planı (150 dakika)
+## 6. Zaman Planı (120 dakika)
 
-Ekip 4 kişi varsayıldı: **A** = Backend/API, **B** = AI/Kümeleme, **C** = Frontend (panel + demo app), **D** = Veri/Demo/Sunum. 3 kişiyseniz D'nin işlerini C ve B paylaşır.
+**A = AI ve çekirdek mantık**, **B = arayüz ve demo**
 
-### ⏱ 0:00 – 0:15 | Kurulum ve sözleşme (herkes)
-- [ ] Repo klonla, `python -m venv .venv`, `requirements.txt` (fastapi, uvicorn, sentence-transformers, chromadb, pydantic)
-- [ ] Embedding modelini **şimdi** indir (ilk indirme birkaç dakika sürer): `python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')"`
-- [ ] Bölüm 3'teki API sözleşmesini oku, itiraz varsa şimdi değiştir — **sonra değişmez**
-- [ ] Branch stratejisi: herkes kendi branch'inde, küçük sık merge (`main` hep çalışır durumda)
+### ⏱ 0:00 – 0:10 | Kurulum (ikisi birlikte)
+- [ ] Repoyu klonlayın, `python3 -m http.server 8000` ile çalıştığını görün
+- [ ] Bölüm 3'teki sözleşmeyi birlikte okuyun, değişecekse **şimdi** değişsin
+- [ ] Klasör yapısını ve boş dosyaları oluşturup pushlayın
+- [ ] A: modeli bir kere tarayıcıda yükleyin, böylece önbelleğe girer (ilk iniş birkaç dakika sürebilir)
 
-### ⏱ 0:15 – 1:05 | Çekirdek (paralel)
-- **A:** `main.py`, `schemas.py`, `auth.py`, `db.py`; tüm endpoint'ler önce **sahte cevap** dönsün (C bloklanmasın)
-- **B:** `embeddings.py` + `clustering.py`; tek başına test: 10 cümleyle eşik değeri ayarla
-- **C:** `admin.html` iskeleti — küme kartları listesi, sahte JSON ile
-- **D:** `seed.py` için 60 bildirim yaz: ~8 gerçek sorun × farklı ifadeler + 10 tekil sorun (projeksiyon, Wi-Fi, yemekhane, asansör/rampa, tuvalet, ısıtma, kütüphane, otopark)
+### ⏱ 0:10 – 0:50 | Paralel çekirdek
+- **A:**
+  - [ ] `embed(text)`: transformers.js `pipeline("feature-extraction", ...)`
+  - [ ] `cosine()`, `submitReport()`, kümeleme, localStorage okuma/yazma
+  - [ ] `mock-data.js`: 8 gerçek sorunun her biri için 3–5 farklı ifade (projeksiyon, Wi-Fi, yemekhane, rampa/asansör, tuvalet, ısıtma, kütüphane, otopark) ve 6–8 tekil sorun
+  - [ ] Konsolda test: "B-204'te projeksiyon açılmıyor" ile "B blok 2. kattaki sınıfta görüntü gelmiyor" aynı kümeye düşüyor mu? Eşiği buna göre ayarlayın
+- **B:**
+  - [ ] `report.html`: telefon genişliğinde kart; metin, konum ve kategori alanları; "Bildir" butonu; sonuç kutusu
+  - [ ] `admin.html`: üstte 3 istatistik kartı, altta önceliğe göre sıralı küme listesi (başlık, bildirim sayısı rozeti, kategori, durum, öncelik çubuğu)
+  - [ ] İkisi de **sahte `core.js` fonksiyonlarıyla** çalışsın (sabit JSON döndürsün)
 
-### ⏱ 1:05 – 1:15 | 🔀 Entegrasyon noktası 1
-- [ ] A + B: `POST /reports` gerçek kümelemeyi çağırıyor
-- [ ] `seed.py` çalıştır → kümeler mantıklı mı? Eşiği ayarla
+### ⏱ 0:50 – 1:00 | 🔀 Entegrasyon 1
+- [ ] B'nin sayfaları gerçek `core.js`'e bağlanır
+- [ ] `init()` sırasında "AI modeli yükleniyor… %" göstergesi
+- [ ] Mock veriyle panel dolu ve kümeler mantıklı görünüyor
 
-### ⏱ 1:15 – 1:50 | Özellikler
-- **A:** `GET/PATCH /clusters`, `/stats`, `/reports/{id}`
-- **B:** `priority.py` + (vakit varsa) `llm.py` ile küme başlığı & kategori; **fallback zorunlu**
-- **C:** `admin.html` gerçek API'ye bağlı: önceliğe göre sıralı liste, küme detayı, durum değiştirme butonu, üstte istatistik kartları
-- **D:** `school_app_demo.html` — okulun app'ini taklit eden form; gönderince "X kişi daha bildirdi" mesajı
+### ⏱ 1:00 – 1:30 | Özellikler
+- **A:**
+  - [ ] `priority()` ve sıralama
+  - [ ] `findSimilar()`: öğrenci yazarken "Bu sorun zaten bildirilmiş olabilir: … (7 kişi)" önerisi
+  - [ ] `getStats()`, `updateStatus()`, `resetDemo()`
+  - [ ] Mock embedding'leri localStorage'a yaz ki yenilemede tekrar hesaplanmasın
+- **B:**
+  - [ ] Küme detayı: tıklayınca içindeki tüm bildirimler ve benzerlik skorları açılsın
+  - [ ] Durum değiştirme butonları (Açık → İşlemde → Çözüldü) ve filtre
+  - [ ] Canlı güncelleme: `window.addEventListener("storage", render)` ile diğer sekmede bildirim gelince panel yenilensin, yeni kümeye kısa bir vurgu animasyonu
+  - [ ] Öğrenci ekranında `findSimilar` önerisini göster (yazmayı bıraktıktan 500 ms sonra)
 
-### ⏱ 1:50 – 2:10 | 🔀 Entegrasyon noktası 2 + cila
-- [ ] Uçtan uca akış: demo app'ten bildir → panelde küme sayısı canlı artıyor
-- [ ] `/reports/similar` (yazarken öneri) — sadece her şey çalışıyorsa
-- [ ] README: "Okulun app'ine nasıl bağlanır?" bölümü (3 adım + örnek `curl`)
+### ⏱ 1:30 – 1:45 | 🔀 Entegrasyon 2 ve cila
+- [ ] Uçtan uca prova: öğrenci sekmesinde bildir, panel sekmesinde sayaç artsın
+- [ ] Boş durum, hata durumu ve "model yüklenemedi" yedeği çalışıyor mu?
+- [ ] README: çalıştırma komutu ve "okula nasıl bağlanır" (Bölüm 8'in kısa hali)
 
-### ⏱ 2:10 – 2:30 | 🧊 Kod dondurma + sunum
-- [ ] **2:10'dan sonra yeni özellik yok**, sadece bug fix
-- [ ] Demo veritabanını sıfırla + seed'le, demo senaryosunu 2 kez prova et
-- [ ] Sunum: problem → canlı demo → entegrasyon mimarisi → gelecek planı
-- [ ] Son commit + push
+### ⏱ 1:45 – 2:00 | 🧊 Kod dondurma ve sunum
+- [ ] **1:45'ten sonra yeni özellik yok**, sadece bug fix
+- [ ] `resetDemo()` ile temiz başlangıç; demoyu 2 kez prova edin
+- [ ] Yedek: demo akışının ekran kaydını alın (internet veya model sorunu olursa)
+- [ ] Son commit ve push
 
 ---
 
 ## 7. Demo Senaryosu (3 dakika)
 
-1. **Problem (20 sn):** "Yönetim aynı sorunu 30 farklı şekilde duyuyor ama kaç kişinin yaşadığını göremiyor."
-2. **Panel (30 sn):** Seed verisiyle dolu panel → en üstte "B blok projeksiyon arızası — 7 bildirim".
-3. **Canlı bildirim (60 sn):** Okul app'i demosundan *"2. kattaki B sınıfında görüntü gelmiyor"* yaz → cevap: *"Bu sorun 7 kişi tarafından bildirildi"* → panelde sayaç 8'e çıkar, öncelik yükselir.
-   Ardından tamamen yeni bir sorun yaz → yeni küme açıldığını göster.
-4. **Entegrasyon (40 sn):** Swagger `/docs` sayfasını aç: "Okulun app'i bu 2 endpoint'i çağırıyor, öğrenci başka hiçbir uygulama indirmiyor."
+1. **Problem (20 sn):** "Yönetim aynı sorunu onlarca farklı cümleyle duyuyor ama kaç kişinin yaşadığını ve ne kadar acil olduğunu göremiyor."
+2. **Panel (30 sn):** Mock veriyle dolu panel. En üstte "B blok projeksiyon arızası, 5 bildirim".
+3. **Canlı bildirim (60 sn):** Ekran ikiye bölünmüş, solda öğrenci ekranı, sağda panel.
+   - *"2. kattaki B sınıfında görüntü gelmiyor"* yazın. Daha göndermeden öneri çıkar: "Bu sorun zaten bildirilmiş olabilir". Gönderin, sağda sayaç 6'ya çıkar ve küme yukarı kayar.
+   - Kelimeleri tamamen farklı ama anlamı aynı bir cümle yazın: **"Klasik anahtar kelime eşleştirme bunu yakalayamazdı."**
+   - Tamamen yeni bir sorun yazın, yeni küme açıldığını gösterin.
+4. **Entegrasyon (40 sn):** Bölüm 3'teki tabloyu gösterin: "Bütün mantık tek modülde. Okulun app'i bunu ya API olarak çağıracak ya da doğrudan gömecek. Öğrenci yeni bir uygulama indirmiyor."
 5. **Kapanış (30 sn):** Gelecek planı (Bölüm 9).
 
 ---
 
-## 8. Okul Uygulamasına Entegrasyon Rehberi (README'ye de girecek)
+## 8. Okulun Uygulamasına Geçiş Yolu (sunumda anlatılacak, bugün kodlanmayacak)
 
-**Seçenek A — API entegrasyonu (önerilen):**
-1. Okul, Campus Pulse'ı kendi sunucusunda/bulutunda çalıştırır (`uvicorn app.main:app`).
-2. Okulun app backend'i, öğrenci "Sorun Bildir" dediğinde `POST /api/v1/reports` çağırır; `student_ref` olarak öğrenci numarasının hash'ini gönderir (kişisel veri bizde tutulmaz).
-3. Cevaptaki `message` ve `similar_count` app ekranında gösterilir; durum takibi için `GET /reports/{id}`.
+**Yol A — REST API (önerilen):** `core.js` içindeki fonksiyonlar bir Node.js (Express/Fastify) sunucusuna taşınır. transformers.js Node'da da aynı kodla çalışıyor. localStorage yerine bir veritabanı (örn. PostgreSQL + pgvector) gelir. Okulun app'i Bölüm 3'teki endpoint'leri çağırır. Öğrenci kimliği okul sisteminden hash olarak gelir, ayrı bir giriş ekranı olmaz.
 
-**Seçenek B — Gömülü (webview):** Okul, `school_app_demo.html` benzeri formu app içinde webview olarak açar. Kod değişikliği minimum.
+**Yol B — Doğrudan gömme:** Okulun app'i web tabanlıysa ya da webview kullanıyorsa `report.html` app içinde açılır, `core.js` aynen kullanılır. Okulun admin paneli ise `admin.html`'i gömer.
 
-**Seçenek C — Yönetim tarafı:** Okulun admin paneli `GET /clusters` ile listeyi çeker, ya da bizim `admin.html` iframe ile gömülür.
-
-**Güvenlik notları:** API key sunucudan sunucuya kullanılır, mobil app'e gömülmez. Öğrenci kimliği yalnızca hash olarak gelir. CORS sadece okulun domain'ine açılır.
+**Değişmeyecek olanlar:** arayüz akışı, kümeleme algoritması, öncelik formülü, veri şekli. Değişecek tek şey veriyi saklayan yer.
 
 ---
 
-## 9. Gelecek Planı (sunumda söylenecek, kodlanmayacak)
-- Fotoğraf ekleme + görsel embedding (kırık rampa fotoğrafı ile metni eşleştirme)
-- Çözülen sorunda bildirim yapan herkese otomatik push bildirimi (okul app'i üzerinden, webhook ile)
+## 9. Gelecek Planı (sunumda söylenecek)
+- Fotoğraf ekleme ve görsel embedding (kırık rampa fotoğrafını metinle eşleştirme)
+- Sorun çözülünce bildirim yapan herkese okul app'i üzerinden otomatik bildirim
 - Sorumlu birime (bilgi işlem, yapı işleri, yemekhane) otomatik yönlendirme
-- Isı haritası: kampüs krokisi üzerinde sorun yoğunluğu
-- Tekrarlayan sorun tespiti (her pazartesi Wi-Fi çöküyor → kök neden uyarısı)
+- Kampüs krokisi üzerinde sorun yoğunluğu ısı haritası
+- Tekrarlayan sorun tespiti ("her pazartesi Wi-Fi çöküyor" → kök neden uyarısı)
 
 ---
 
-## 10. Gecikme Durumunda Kesilecekler (öncelik sırasıyla en önce kesilen en üstte)
-1. `/reports/similar` (yazarken öneri)
-2. LLM ile başlık/kategori → ilk bildirim metni başlık olur, kategori formdan gelir
-3. `/stats` ve istatistik kartları
-4. `PATCH` durum değiştirme
-5. **Asla kesilmez:** `POST /reports` + kümeleme + önceliğe göre sıralı panel + canlı demo
+## 10. Gecikirse Kesilecekler (en üstteki ilk kesilir)
+1. Yeni kümedeki vurgu animasyonu
+2. Durum filtresi ve `getStats()` kartları
+3. `findSimilar()` canlı öneri
+4. Durum değiştirme butonları
+5. **Asla kesilmez:** bildirim gönder, anlamsal kümeleme, önceliğe göre sıralı panel, iki sekmeli canlı demo
 
 ## 11. Riskler ve Önlemler
 | Risk | Önlem |
 |---|---|
-| Model indirmesi yavaş / internet kötü | 0:00'da indir; bir laptopta önbelleği paylaş |
-| Eşik yanlış → her şey birleşiyor ya da hiçbir şey birleşmiyor | Seed verisiyle 1:05'te ayarla; eşik `.env`'de değil sabit, tek yerde |
-| Merge çakışmaları | Dosya sahipliği Bölüm 6'daki gibi; ortak dosya sadece `schemas.py` (A'nın) |
-| LLM API hatası / kota | `llm.py` her zaman fallback döner, demo LLM'siz de çalışır |
-| Demo anında çökme | Seed'li DB'nin yedeği + demo videosu kaydı (2:20'de) |
+| Model inişi yavaş (~100 MB) / hackathon interneti kötü | 0:00'da indirin, tarayıcı önbelleğe alır. Demoyu aynı tarayıcıdan yapın |
+| Model hiç yüklenmiyor | `embed()` kelime tabanlı benzerliğe düşer, demo yine çalışır |
+| Eşik yanlış (her şey birleşiyor ya da hiçbir şey birleşmiyor) | 0:50'de mock veriyle ayarlayın. Tek sabit, kolay değişir |
+| `file://` ile açınca modüller yüklenmiyor | Her zaman `python3 -m http.server 8000` kullanın |
+| Merge çakışması | Bölüm 5'teki dosya sahipliğine uyun, küçük ve sık commit atın |
+| Demo anında bozulma | `resetDemo()` butonu ve önceden alınmış ekran kaydı |
