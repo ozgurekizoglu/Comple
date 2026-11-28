@@ -7,6 +7,15 @@
 
 ---
 
+## ✅ Mevcut Durum (bilgisayar değişimi öncesi)
+
+- **Bitti:** iskelet, `core.js`'in tamamı (tarayıcıda AI, kümeleme, öncelik), 41 mock bildirim, öğrenci ekranı, panelin liste ve canlı güncelleme kısmı.
+- **Sırada:** panelde küme detayı → durum butonları → filtre → vurgu animasyonu → demo provası.
+- Ayrıntılar, verilen kararlar ve devam talimatları: [CLAUDE.md](CLAUDE.md) (Claude Code bu dosyayı otomatik okur).
+- Yeni bilgisayarda ilk iş: `python3 -m http.server 8000` ile açıp modelin (~120 MB) inmesini beklemek.
+
+---
+
 ## 1. Mimari (bir bakışta)
 
 ```
