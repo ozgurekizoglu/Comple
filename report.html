@@ -1,45 +1,65 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sorun Bildir — Campus Pulse</title>
+  <title>Sorun Bildir — Comple</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2732%27 fill=%27%23ffd60a%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27Arial,sans-serif%27 font-weight=%27700%27 font-size=%2734%27 fill=%27%23141414%27%3EC%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- Okulun app'indeki "Sorun Bildir" ekranının taklidi -->
-  <main class="container phone">
-    <hgroup>
-      <h1>Sorun Bildir</h1>
-      <p>Kampüste gördüğün sorunu kendi cümlelerinle yaz.</p>
-    </hgroup>
-    <p id="model-status" aria-live="polite"></p>
+  <div class="screen">
+    <!-- Okulun app'indeki "Sorun Bildir" ekranının taklidi -->
+    <main class="phone">
+      <div class="phone-head">
+        <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">C</span> comple</a>
+        <hgroup>
+          <h1>Sorun Bildir</h1>
+          <p>Kampüste gördüğün sorunu kendi cümlelerinle yaz.</p>
+        </hgroup>
+      </div>
 
-    <form id="report-form">
-      <label>Sorun
-        <textarea name="text" rows="3" required placeholder="Örn: B-204'te projeksiyon açılmıyor"></textarea>
-      </label>
-      <p id="suggestion" class="suggestion" hidden aria-live="polite"></p>
-      <label>Konum
-        <input name="location" placeholder="Örn: B Blok / 204" />
-      </label>
-      <label>Kategori
-        <select name="category">
-          <option value="">Bilmiyorum</option>
-          <option value="teknik">Teknik</option>
-          <option value="wifi">Wi-Fi</option>
-          <option value="erişilebilirlik">Erişilebilirlik</option>
-          <option value="güvenlik">Güvenlik</option>
-          <option value="yemekhane">Yemekhane</option>
-          <option value="diğer">Diğer</option>
-        </select>
-      </label>
-      <button type="submit" disabled>Bildir</button>
-    </form>
+      <div class="phone-body">
+        <p id="model-status" aria-live="polite"></p>
 
-    <article id="result" class="result" hidden aria-live="polite"></article>
-  </main>
+        <form id="report-form">
+          <label>Sorun
+            <textarea name="text" rows="3" required placeholder="Örn: B-204'te projeksiyon açılmıyor"></textarea>
+          </label>
+          <p id="suggestion" class="suggestion" hidden aria-live="polite"></p>
+          <label>Konum
+            <input name="location" placeholder="Örn: B Blok / 204" />
+          </label>
+          <label>Kategori
+            <select name="category">
+              <option value="">Bilmiyorum</option>
+              <option value="teknik">Teknik</option>
+              <option value="wifi">Wi-Fi</option>
+              <option value="erişilebilirlik">Erişilebilirlik</option>
+              <option value="güvenlik">Güvenlik</option>
+              <option value="yemekhane">Yemekhane</option>
+              <option value="diğer">Diğer</option>
+            </select>
+          </label>
+          <button type="submit" disabled>Bildir</button>
+        </form>
+
+        <article id="result" class="result" hidden aria-live="polite"></article>
+      </div>
+    </main>
+  </div>
+  <script>
+    // Finder'dan çift tıklayınca (file://) modüller ve API çalışmaz: doğru adrese yönlendir
+    if (location.protocol === "file:") {
+      const page = location.pathname.split("/").pop();
+      document.querySelector("main").insertAdjacentHTML("beforeend",
+        `<article>Bu sayfa Finder'dan açılmış, böyle çalışmaz. Sunucuyu başlatıp şu adresten açın: <a href="http://localhost:8000/${page}">http://localhost:8000/${page}</a></article>`);
+    }
+  </script>
   <script type="module" src="js/report.js"></script>
 </body>
 </html>

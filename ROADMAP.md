@@ -1,9 +1,9 @@
-# Campus Pulse — 2 Saatlik Hackathon Roadmap (2 kişi, sadece web app)
+# Comple — 2 Saatlik Hackathon Roadmap (2 kişi, sadece web app)
 
 > **Tema:** AI for Campus
 > **Fikir:** Öğrencilerin kampüs sorun bildirimlerini anlamlarına göre birleştiren (aynı sorunu farklı cümlelerle bildirenleri tek kayıtta toplayan), kümeleyen ve yönetime öncelik sırasıyla gösteren sistem.
 > **Kısıtlar:** 2 kişi · 120 dakika · **backend yok, harici veritabanı yok, tamamen mock veri.**
-> **Ana ilke:** Campus Pulse ayrı bir öğrenci uygulaması olarak düşünülmüyor. Bugün tarayıcıda çalışan bir web app olarak yapılıyor, ama bütün mantık **tek bir modülde (`core.js`)** duruyor. Bu modül ileride okulun app'ine ya REST API'ye taşınarak ya da doğrudan gömülerek bağlanacak. Öğrenci okulun uygulaması dışında hiçbir şey indirmeyecek.
+> **Ana ilke:** Comple ayrı bir öğrenci uygulaması olarak düşünülmüyor. Bugün tarayıcıda çalışan bir web app olarak yapılıyor, ama bütün mantık **tek bir modülde (`core.js`)** duruyor. Bu modül ileride okulun app'ine ya REST API'ye taşınarak ya da doğrudan gömülerek bağlanacak. Öğrenci okulun uygulaması dışında hiçbir şey indirmeyecek.
 
 ---
 

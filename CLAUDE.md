@@ -1,4 +1,4 @@
-# CLAUDE.md — Campus Pulse
+# CLAUDE.md — Comple
 
 Bu dosya, projede çalışan Claude oturumunun bilmesi gerekenleri toplar. Claude Code bu dosyayı her oturumda otomatik okur. Proje başka bir bilgisayarda (Fatih'in bilgisayarı) devam ediyor; önceki oturumda verilen kararlar ve mevcut durum aşağıda.
 
@@ -8,7 +8,7 @@ Bu dosya, projede çalışan Claude oturumunun bilmesi gerekenleri toplar. Claud
 - Vakit çok kısıtlı: uzun tartışma yerine kısa öneri + uygulama. Kod dondurma: planın 1:45'inden sonra yeni özellik yok, sadece bug fix.
 
 ## Proje
-Campus Pulse: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birleştiren (aynı sorunu farklı cümlelerle bildirenleri tek kümede toplayan) ve yönetime öncelik sırasıyla gösteren sistem.
+Comple: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birleştiren (aynı sorunu farklı cümlelerle bildirenleri tek kümede toplayan) ve yönetime öncelik sırasıyla gösteren sistem.
 
 **Kesin kısıtlar (kullanıcı kararı, değiştirme):**
 - **Harici veritabanı yok, tamamen mock veri.** Veri sunucuda tek bir JSON dosyasında (`.data/state.json`, git'e girmez).
@@ -43,15 +43,15 @@ Campus Pulse: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre**
 **Bitti ve tarayıcıda doğrulandı:**
 - Proje iskeleti, `core.js`'in tamamı, 41 mock bildirim
 - Öğrenci ekranı: bildirim gönderme, yazarken benzer sorun önerisi (500 ms bekleyerek), sonuç mesajı
-- Panel: istatistik kartları, önceliğe göre sıralı küme listesi, diğer sekmeden gelen bildirimle canlı güncelleme
+- Panel: özet kartlar (toplam, son 24 saat, açık/işlemde/çözüldü), grafikler (binalara göre, kategoriye göre, son 7 gün; kütüphanesiz düz HTML çubuklar), duruma ve binaya göre filtre (bina çubuğuna tıklamak da süzer), kümeye tıklayınca detay penceresi (öğrenci bildirimleri, benzerlik %, tarih, yapay zekâ/eşik) ve durum butonları, yeni bildirim alan kümeye vurgu, canlı güncelleme
+- Öğrenci formu: gönderim sürerken buton kilitli (çift gönderim yok), hata mesajı gösteriliyor
+- Sunucu: yeni bildirimler `submit_lock` ile sırayla karara girer (aynı anda gelen iki benzer bildirim ayrı küme açmasın diye)
+- `/api/v1/stats` artık `byStatus`, `byBuilding` ([{name, reports, openClusters}]), `daily` (son 7 gün) ve `last24h` da döndürür. Bina, serbest yazılmış konumdan `building_of()` ile çıkarılır ("B Blok / 204", "B204" → "B Blok"; konum boşsa metinden). Kümeler `building` alanıyla gelir.
+- Sayfa Finder'dan (`file://`) açılırsa doğru localhost linkini gösteren uyarı çıkar
 
 **Sıradaki işler (öncelik sırasıyla):**
-1. `admin.js`: kümeye tıklayınca detay (içindeki bildirimler, her birinin `score` benzerlik değeri, tarih)
-2. `admin.js`: durum butonları (Açık → İşlemde → Çözüldü) — `await updateStatus(...)` (değişikliği `onChange` de yakalar, ama hemen görünsün diye ardından `render()` çağır)
-3. `admin.js`: durum filtresi (`listClusters({ status })`)
-4. Yeni/güncellenen kümeye vurgu: `.cluster.flash` sınıfı `css/style.css`'te hazır, sadece eklenmesi lazım
-5. `report.js`: öneride bildirim sayısını da göster (`findSimilar` zaten `reportCount` döndürüyor)
-6. Demo provası (ROADMAP Bölüm 7)
+1. `report.js`: öneride bildirim sayısını da göster (`findSimilar` zaten `reportCount` döndürüyor)
+2. Demo provası (ROADMAP Bölüm 7)
 
 ## Çalıştırma ve doğrulama
 ```bash

@@ -1,23 +1,146 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Yönetim Paneli — Campus Pulse</title>
+  <title>Yönetim Paneli — Comple</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2732%27 fill=%27%23ffd60a%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27Arial,sans-serif%27 font-weight=%27700%27 font-size=%2734%27 fill=%27%23141414%27%3EC%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <main class="container">
-    <hgroup>
-      <h1>Campus Pulse</h1>
-      <p>Benzer bildirimler otomatik birleştirilir, önceliğe göre sıralanır.</p>
-    </hgroup>
-    <p id="model-status" aria-live="polite"></p>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">C</span> comple</a>
 
-    <section id="stats" class="grid"></section>
-    <section id="cluster-list" aria-live="polite"></section>
-  </main>
+      <div>
+        <p class="side-label">Ana menü</p>
+        <nav class="side-nav">
+          <a href="#stats" class="active">
+            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+            Genel bakış
+          </a>
+          <a href="#charts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12A9 9 0 1 1 12 3v9z"/></svg>
+            Grafikler
+          </a>
+          <a href="#issues">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            Sorunlar
+          </a>
+        </nav>
+      </div>
+
+      <div>
+        <p class="side-label">Diğer</p>
+        <nav class="side-nav">
+          <a href="report.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>
+            Öğrenci ekranı
+          </a>
+          <a href="index.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+            Ana sayfa
+          </a>
+        </nav>
+      </div>
+
+      <div class="side-event">
+        <small><span class="live-dot"></span>Canlı izleme</small>
+        <p>Yeni bildirimler panele otomatik düşer</p>
+        <div class="chips"><span class="chip">Yapay zekâ</span><span class="chip">Kümeleme</span></div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="topbar">
+        <hgroup>
+          <h1>Hoş geldiniz, <b>Kampüs Yönetimi!</b></h1>
+          <p>Benzer bildirimler otomatik birleştirilir, önceliğe göre sıralanır.</p>
+        </hgroup>
+        <div class="topbar-right">
+          <p id="model-status" aria-live="polite"></p>
+          <div class="user">
+            <span class="avatar">KY</span>
+            <div><strong>Kampüs Yönetimi</strong><small>Yapı ve teknik işler</small></div>
+          </div>
+        </div>
+      </div>
+
+      <section id="stats" class="tiles"></section>
+
+      <section id="charts" class="charts">
+        <article class="wide">
+          <header><strong>Son 7 gün</strong><small>Günlük gelen bildirim</small></header>
+          <div id="chart-daily" class="columns"></div>
+        </article>
+        <article>
+          <header><strong>Binalara göre bildirim</strong><small>Bir binaya tıklayınca liste o binaya göre süzülür</small></header>
+          <div id="chart-building" class="bars"></div>
+        </article>
+        <article>
+          <header><strong>Sorun türleri</strong><small>Kategoriye göre bildirim sayısı</small></header>
+          <div id="chart-category" class="bars"></div>
+        </article>
+      </section>
+
+      <section id="issues" class="issues">
+        <div class="list-head">
+          <h2>Sorunlar</h2>
+          <div class="filters">
+            <select id="filter-status" aria-label="Duruma göre süz">
+              <option value="">Tüm durumlar</option>
+              <option value="open">Açık</option>
+              <option value="in_progress">İşlemde</option>
+              <option value="resolved">Çözüldü</option>
+            </select>
+            <select id="filter-building" aria-label="Binaya göre süz">
+              <option value="">Tüm binalar</option>
+            </select>
+          </div>
+        </div>
+        <p id="list-empty" hidden>Bu filtreye uyan sorun yok.</p>
+        <div id="cluster-list" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Küme detayı: öğrencilerden gelen bildirimler + durum değiştirme -->
+  <dialog id="detail">
+    <article>
+      <header>
+        <button class="close-btn" aria-label="Kapat" rel="prev"></button>
+        <p><strong id="detail-title"></strong></p>
+        <small id="detail-meta"></small>
+      </header>
+      <div class="status-buttons" role="group" aria-label="Durumu değiştir">
+        <button data-status="open">Açık</button>
+        <button data-status="in_progress">İşlemde</button>
+        <button data-status="resolved">Çözüldü</button>
+      </div>
+      <h3 id="detail-count"></h3>
+      <ol id="detail-reports" class="reports"></ol>
+    </article>
+  </dialog>
+
+  <script>
+    // Finder'dan çift tıklayınca (file://) modüller ve API çalışmaz: doğru adrese yönlendir
+    if (location.protocol === "file:") {
+      const page = location.pathname.split("/").pop();
+      document.querySelector("main").insertAdjacentHTML("beforeend",
+        `<article>Bu sayfa Finder'dan açılmış, böyle çalışmaz. Sunucuyu başlatıp şu adresten açın: <a href="http://localhost:8000/${page}">http://localhost:8000/${page}</a></article>`);
+    }
+    // Kenar çubuğu: tıklanan menü öğesini sarı yap
+    for (const a of document.querySelectorAll('.side-nav a[href^="#"]')) {
+      a.addEventListener("click", () => {
+        document.querySelectorAll(".side-nav a.active").forEach((x) => x.classList.remove("active"));
+        a.classList.add("active");
+      });
+    }
+  </script>
   <script type="module" src="js/admin.js"></script>
 </body>
 </html>

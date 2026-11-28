@@ -1,4 +1,4 @@
-# Campus Pulse
+# Comple
 
 Akıllı kampüs sorun bildirim ve kümeleme sistemi. Plan: [ROADMAP.md](ROADMAP.md) · Mevcut durum ve Claude için devam notları: [CLAUDE.md](CLAUDE.md)
 

@@ -1,4 +1,4 @@
-"""Campus Pulse sunucusu: kümeleme, öncelik ve veri burada. Tarayıcı sadece ekranı çizer.
+"""Comple sunucusu: kümeleme, öncelik ve veri burada. Tarayıcı sadece ekranı çizer.
 
 Akış: bildirim → embedding (sunucuda, fastembed) → küme merkezleriyle cosine → en yakın 5 aday
       → Claude Haiku 5.5 "aynı sorun mu, yeni mi" der (API anahtarı yoksa ya da hata olursa eşik 0.60)
@@ -10,7 +10,7 @@ Endpoint'ler (ROADMAP Bölüm 3; okulun uygulaması da bunları çağırır):
   GET   /api/v1/clusters?status=   önceliğe göre sıralı kümeler
   GET   /api/v1/clusters/{id}      küme + bildirimleri
   PATCH /api/v1/clusters/{id}      {status: open | in_progress | resolved}
-  GET   /api/v1/stats              {total, open, byCategory}
+  GET   /api/v1/stats              {total, open, byCategory, byStatus, byBuilding, daily, last24h}
   GET   /api/v1/status             {ready, progress, version, llm}  (panel bununla canlı güncellenir)
   POST  /api/v1/demo/reset         mock veriyi yeniden yükler (sadece demo)
 
@@ -23,6 +23,7 @@ Endpoint'ler (ROADMAP Bölüm 3; okulun uygulaması da bunları çağırır):
 import json
 import math
 import os
+import re
 import sys
 import threading
 import warnings
@@ -286,6 +287,7 @@ def add_report(state, item, vector, decision):
 # ---------------------------------------------------------------------------
 
 lock = threading.RLock()
+submit_lock = threading.Lock()  # yeni bildirimleri sıraya koyar (bkz. submit_report)
 state = None
 status = {"ready": False, "progress": 0, "version": 0}
 
@@ -365,14 +367,17 @@ def submit_report(body):
     category = category if category in CATEGORIES else ""
 
     vector = embed(text)
-    with lock:
-        snapshot = {"reports": list(state["reports"]), "clusters": [dict(c) for c in state["clusters"]]}
-    decision = decide(snapshot, text, location, vector)  # Claude çağrısı kilit dışında
-    with lock:
-        report, cluster = add_report(
-            state, {"text": text, "location": location, "category": category, "createdAt": now_iso()}, vector, decision
-        )
-        save()
+    # Bildirimler sırayla karara girer: aynı anda gelen iki benzer bildirim birbirini görsün, iki ayrı küme açmasın.
+    # Okumalar (panel, istatistik) `lock`'u kullandığı için Claude beklenirken engellenmez.
+    with submit_lock:
+        with lock:
+            snapshot = {"reports": list(state["reports"]), "clusters": [dict(c) for c in state["clusters"]]}
+        decision = decide(snapshot, text, location, vector)  # Claude çağrısı `lock` dışında
+        with lock:
+            report, cluster = add_report(
+                state, {"text": text, "location": location, "category": category, "createdAt": now_iso()}, vector, decision
+            )
+            save()
     others = len(cluster["reportIds"]) - 1
     return {
         "reportId": report["id"],
@@ -406,7 +411,7 @@ def list_clusters(status_filter):
     with lock:
         now = datetime.now(timezone.utc)
         out = [
-            {**c, "priority": priority(c, state["reports"], now)}
+            {**c, "priority": priority(c, state["reports"], now), "building": cluster_building(c)}
             for c in state["clusters"]
             if not status_filter or c["status"] == status_filter
         ]
@@ -423,7 +428,12 @@ def get_cluster(cluster_id):
             key=lambda r: r["createdAt"],
             reverse=True,
         )
-        return {**c, "priority": priority(c, state["reports"], datetime.now(timezone.utc)), "reports": reports}
+        return {
+            **c,
+            "priority": priority(c, state["reports"], datetime.now(timezone.utc)),
+            "building": cluster_building(c),
+            "reports": reports,
+        }
 
 
 def update_status(cluster_id, body):
@@ -439,15 +449,72 @@ def update_status(cluster_id, body):
         return dict(c)
 
 
+# Serbest yazılmış konumu binaya indirger: "B Blok / 204", "B204", "b bloğun 2. katı" → "B Blok"
+BUILDING_KEYWORDS = [
+    ("kütüphane", "Kütüphane"), ("yemekhane", "Yemekhane"), ("kantin", "Kantin"), ("otopark", "Otopark"),
+    ("spor salon", "Spor salonu"), ("amfi", "Amfi"), ("lab", "Laboratuvar"), ("bahçe", "Bahçe"),
+    ("mühendislik", "Mühendislik Fakültesi"), ("sks", "SKS"),
+]
+BLOCK_RE = re.compile(r"(?<![a-zçğıöşü])([a-eA-E])\s*[- ]?\s*(?:blo[kğ]|\d{2,3}\b)", re.IGNORECASE)
+
+
+def building_of(location, text=""):
+    for source in (location, text):  # önce yazılan konum, yoksa bildirim metni
+        s = (source or "").strip()
+        if not s:
+            continue
+        m = BLOCK_RE.search(s)
+        if m:
+            return f"{m.group(1).upper()} Blok"
+        low = s.lower().replace("İ", "i")
+        for word, name in BUILDING_KEYWORDS:
+            if word in low:
+                return name
+        if source is location:
+            return s[:40]
+    return "Belirtilmemiş"
+
+
+def cluster_building(c):
+    """Kümedeki bildirimlerin en çok geçtiği bina (panelde binaya göre filtre için)."""
+    counts = {}
+    for r in state["reports"]:
+        if r["clusterId"] == c["id"]:
+            b = building_of(r["location"] or c["location"], r["text"])
+            counts[b] = counts.get(b, 0) + 1
+    return max(counts, key=counts.get) if counts else building_of(c["location"], c["title"])
+
+
 def get_stats():
     with lock:
-        by_category = {}
+        now = datetime.now(timezone.utc)
+        clusters = {c["id"]: c for c in state["clusters"]}
+        by_category, by_building, daily = {}, {}, {}
         for c in state["clusters"]:
             by_category[c["category"]] = by_category.get(c["category"], 0) + len(c["reportIds"])
+        for r in state["reports"]:
+            c = clusters[r["clusterId"]]
+            b = by_building.setdefault(building_of(r["location"] or c["location"], r["text"]), {"reports": 0, "open": set()})
+            b["reports"] += 1
+            if c["status"] != "resolved":
+                b["open"].add(c["id"])
+            day = parse_iso(r["createdAt"]).astimezone().date().isoformat()  # sunucunun yerel günü
+            daily[day] = daily.get(day, 0) + 1
+        today = now.astimezone().date()
         return {
             "total": len(state["reports"]),
             "open": sum(1 for c in state["clusters"] if c["status"] != "resolved"),
             "byCategory": by_category,
+            "byStatus": {s: sum(1 for c in state["clusters"] if c["status"] == s) for s in STATUSES},
+            "byBuilding": sorted(
+                ({"name": k, "reports": v["reports"], "openClusters": len(v["open"])} for k, v in by_building.items()),
+                key=lambda b: (-b["reports"], b["name"]),
+            ),
+            "daily": [
+                {"date": d, "count": daily.get(d, 0)}
+                for d in ((today - timedelta(days=i)).isoformat() for i in range(6, -1, -1))
+            ],
+            "last24h": sum(1 for r in state["reports"] if now - parse_iso(r["createdAt"]) < timedelta(hours=24)),
         }
 
 
@@ -527,6 +594,6 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     startup()
-    print(f"Campus Pulse: http://localhost:{PORT}")
+    print(f"Comple: http://localhost:{PORT}")
     print(f"Yapay zekâ kararı: {'AÇIK (' + LLM_MODEL + ')' if client else 'KAPALI (.env içinde ANTHROPIC_API_KEY yok) - eşik yöntemi kullanılır'}")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

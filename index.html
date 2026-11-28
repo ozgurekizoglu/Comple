@@ -1,24 +1,37 @@
 <!doctype html>
-<html lang="tr">
+<html lang="tr" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Campus Pulse</title>
+  <title>Comple</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2732%27 fill=%27%23ffd60a%27/%3E%3Ctext x=%2732%27 y=%2744%27 text-anchor=%27middle%27 font-family=%27Arial,sans-serif%27 font-weight=%27700%27 font-size=%2734%27 fill=%27%23141414%27%3EC%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <main class="container">
-    <hgroup>
-      <h1>Campus Pulse</h1>
-      <p>Akıllı kampüs sorun bildirim ve kümeleme sistemi</p>
-    </hgroup>
-    <div class="grid">
-      <a href="report.html" role="button">Öğrenci ekranı (okul app'i)</a>
-      <a href="admin.html" role="button" class="secondary">Yönetim paneli</a>
-    </div>
-    <p><button id="reset" class="outline contrast">Demo'yu sıfırla</button></p>
-  </main>
+  <div class="screen">
+    <main class="home">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">C</span> comple</span>
+      <hgroup>
+        <h1>Comple</h1>
+        <p>Akıllı kampüs sorun bildirim ve kümeleme sistemi</p>
+      </hgroup>
+      <div class="home-links">
+        <a href="report.html" class="home-link yellow">
+          <div><strong>Öğrenci ekranı</strong><br /><span>Okul app'indeki "Sorun Bildir" ekranı</span></div>
+          <span class="arrow">→</span>
+        </a>
+        <a href="admin.html" class="home-link dark">
+          <div><strong>Yönetim paneli</strong><br /><span>Kümelenmiş sorunlar, öncelik ve grafikler</span></div>
+          <span class="arrow">→</span>
+        </a>
+      </div>
+      <button id="reset" class="outline secondary">Demo'yu sıfırla</button>
+    </main>
+  </div>
   <script type="module">
     import { resetDemo } from "./js/core.js";
     document.getElementById("reset").addEventListener("click", async (e) => {

@@ -1,4 +1,4 @@
-// core.js — Campus Pulse istemcisi. DOM'a DOKUNMAZ. Sahibi: A
+// core.js — Comple istemcisi. DOM'a DOKUNMAZ. Sahibi: A
 // Sözleşme: ROADMAP.md Bölüm 3. Her fonksiyon server.py'deki bir REST endpoint'ini çağırır.
 //
 // Kümeleme, yapay zekâ, öncelik ve veri SUNUCUDA (server.py). Tarayıcı model indirmez, veri tutmaz:
