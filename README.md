@@ -16,7 +16,7 @@ Demo için `report.html` ve `admin.html` sayfalarını iki ayrı sekmede yan yan
 
 | Dosya | Sahibi | Ne yapar |
 |---|---|---|
-| `js/core.js` | A | Tüm iş mantığı (embedding, kümeleme, öncelik, saklama). Şu an sahte veri döner. |
+| `js/core.js` | A | Tüm iş mantığı: tarayıcıda embedding (transformers.js), küme merkezine göre birleştirme, öncelik, localStorage. Model inmezse kelime tabanlı yedeğe düşer. |
 | `js/mock-data.js` | A | İlk açılışta yüklenen mock bildirimler |
 | `report.html`, `js/report.js` | B | Öğrenci ekranı (okul app'i taklidi) |
 | `admin.html`, `js/admin.js` | B | Yönetim paneli |
@@ -25,3 +25,8 @@ Demo için `report.html` ve `admin.html` sayfalarını iki ayrı sekmede yan yan
 ## Okulun uygulamasına bağlanma
 
 Bütün mantık `js/core.js` içinde ve her fonksiyon ileride bir REST endpoint'e karşılık geliyor (ROADMAP.md Bölüm 3 ve 8).
+
+## Notlar
+
+- İlk açılışta AI modeli (~120 MB) indirilir, sonra tarayıcı önbelleğinden saniyeler içinde açılır. Demodan önce aynı tarayıcıda bir kez açın.
+- Birleştirme eşiği `js/core.js` içindeki `SIMILARITY_THRESHOLD` sabitinde (model için 0.60).
