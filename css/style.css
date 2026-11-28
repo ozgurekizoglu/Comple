@@ -1,0 +1,27 @@
+/* Pico.css üstüne küçük eklemeler. Sahibi: B */
+.phone { max-width: 420px; }
+
+.suggestion {
+  padding: .5rem .75rem;
+  border-left: 4px solid var(--pico-primary);
+  background: var(--pico-card-background-color);
+  font-size: .9rem;
+}
+
+.result { border-left: 4px solid var(--pico-ins-color); }
+
+.cluster header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.cluster progress { margin: .5rem 0 0; }
+
+.badge {
+  padding: .1rem .6rem;
+  border-radius: 999px;
+  background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+/* Yeni/güncellenen küme vurgusu — TODO(B): admin.js'te class ekle */
+.cluster.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { box-shadow: 0 0 0 4px var(--pico-primary); } to { box-shadow: none; } }

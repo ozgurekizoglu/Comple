@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sorun Bildir — Campus Pulse</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Okulun app'indeki "Sorun Bildir" ekranının taklidi -->
+  <main class="container phone">
+    <hgroup>
+      <h1>Sorun Bildir</h1>
+      <p>Kampüste gördüğün sorunu kendi cümlelerinle yaz.</p>
+    </hgroup>
+    <p id="model-status" aria-live="polite"></p>
+
+    <form id="report-form">
+      <label>Sorun
+        <textarea name="text" rows="3" required placeholder="Örn: B-204'te projeksiyon açılmıyor"></textarea>
+      </label>
+      <p id="suggestion" class="suggestion" hidden aria-live="polite"></p>
+      <label>Konum
+        <input name="location" placeholder="Örn: B Blok / 204" />
+      </label>
+      <label>Kategori
+        <select name="category">
+          <option value="">Bilmiyorum</option>
+          <option value="teknik">Teknik</option>
+          <option value="wifi">Wi-Fi</option>
+          <option value="erişilebilirlik">Erişilebilirlik</option>
+          <option value="güvenlik">Güvenlik</option>
+          <option value="yemekhane">Yemekhane</option>
+          <option value="diğer">Diğer</option>
+        </select>
+      </label>
+      <button type="submit" disabled>Bildir</button>
+    </form>
+
+    <article id="result" class="result" hidden aria-live="polite"></article>
+  </main>
+  <script type="module" src="js/report.js"></script>
+</body>
+</html>

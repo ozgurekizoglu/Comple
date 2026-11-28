@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Yönetim Paneli — Campus Pulse</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="container">
+    <hgroup>
+      <h1>Campus Pulse</h1>
+      <p>Benzer bildirimler otomatik birleştirilir, önceliğe göre sıralanır.</p>
+    </hgroup>
+    <p id="model-status" aria-live="polite"></p>
+
+    <section id="stats" class="grid"></section>
+    <section id="cluster-list" aria-live="polite"></section>
+  </main>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

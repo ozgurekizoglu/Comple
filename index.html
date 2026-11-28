@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campus Pulse</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="container">
+    <hgroup>
+      <h1>Campus Pulse</h1>
+      <p>Akıllı kampüs sorun bildirim ve kümeleme sistemi</p>
+    </hgroup>
+    <div class="grid">
+      <a href="report.html" role="button">Öğrenci ekranı (okul app'i)</a>
+      <a href="admin.html" role="button" class="secondary">Yönetim paneli</a>
+    </div>
+    <p><button id="reset" class="outline contrast">Demo'yu sıfırla</button></p>
+  </main>
+  <script type="module">
+    import { resetDemo } from "./js/core.js";
+    document.getElementById("reset").addEventListener("click", async (e) => {
+      e.target.setAttribute("aria-busy", "true");
+      await resetDemo();
+      e.target.removeAttribute("aria-busy");
+      e.target.textContent = "Sıfırlandı ✓";
+    });
+  </script>
+</body>
+</html>
