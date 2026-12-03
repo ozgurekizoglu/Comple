@@ -19,7 +19,7 @@ textInput.addEventListener("input", () => {
     if (text.length < 8) return (suggestion.hidden = true);
     const [top] = await findSimilar(text);
     suggestion.hidden = !top;
-    if (top) suggestion.textContent = `Bu sorun zaten bildirilmiş olabilir: "${top.title}"`;
+    if (top) suggestion.textContent = `Bu sorun zaten bildirilmiş olabilir: "${top.title}" (${top.reportCount} kişi bildirdi)`;
   }, 500);
 });
 

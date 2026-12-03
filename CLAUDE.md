@@ -48,6 +48,7 @@ Comple: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birle
 - Panel listesi: sıralama seçimi (öncelik, bildirim sayısı çoktan aza / azdan çoğa, en yeni, en eski; `admin.js` içindeki `SORTERS`), çözülmüş kümeler her zaman en altta, öncelik çubukları listedeki en yüksek önceliğe göre göreli
 - Arayüz yeniden tasarlandı, uygulamanın adı "Comple" oldu (eski adı Campus Pulse; `.claude/launch.json`'daki yapılandırma adı hâlâ `campus-pulse`)
 - Sunum sayfası (`sunum.html`)
+- Öğrenci ekranı önerisi bildirim sayısını da gösteriyor ("… (3 kişi bildirdi)")
 - Öğrenci formu: gönderim sürerken buton kilitli (çift gönderim yok), hata mesajı gösteriliyor
 - Sunucu: yeni bildirimler `submit_lock` ile sırayla karara girer (aynı anda gelen iki benzer bildirim ayrı küme açmasın diye)
 - `/api/v1/stats` artık `byStatus`, `byBuilding` ([{name, reports, openClusters}]), `daily` (son 7 gün) ve `last24h` da döndürür. Bina, serbest yazılmış konumdan `building_of()` ile çıkarılır ("B Blok / 204", "B204" → "B Blok"; konum boşsa metinden). Kümeler `building` alanıyla gelir.
@@ -56,8 +57,7 @@ Comple: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birle
 **Özgür'ün bilgisayarı (2026-12-04'te repo baştan klonlandı):** `.venv`, `.env`, `.models/` henüz yok. Önce aşağıdaki kurulum komutlarını çalıştır, `.env`'e anahtarı yaz; ilk açılışta model iner.
 
 **Sıradaki işler (öncelik sırasıyla):**
-1. `report.js`: öneride bildirim sayısını da göster (`findSimilar` zaten `reportCount` döndürüyor)
-2. Demo provası (ROADMAP Bölüm 7)
+1. Demo provası (ROADMAP Bölüm 7)
 
 ## Çalıştırma ve doğrulama
 Claude Code'un önizlemesi: `.claude/launch.json` içindeki `campus-pulse` yapılandırması (`preview_start`).

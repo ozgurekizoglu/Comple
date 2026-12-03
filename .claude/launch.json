@@ -6,6 +6,12 @@
       "runtimeExecutable": ".venv/bin/python",
       "runtimeArgs": ["server.py"],
       "port": 8000
+    },
+    {
+      "name": "campus-pulse-8001",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": ["PORT=8001", ".venv/bin/python", "server.py"],
+      "port": 8001
     }
   ]
 }
