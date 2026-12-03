@@ -1,6 +1,6 @@
 # CLAUDE.md — Comple
 
-Bu dosya, projede çalışan Claude oturumunun bilmesi gerekenleri toplar. Claude Code bu dosyayı her oturumda otomatik okur. Proje başka bir bilgisayarda (Fatih'in bilgisayarı) devam ediyor; önceki oturumda verilen kararlar ve mevcut durum aşağıda.
+Bu dosya, projede çalışan Claude oturumunun bilmesi gerekenleri toplar. Claude Code bu dosyayı her oturumda otomatik okur. Proje iki bilgisayarda (Özgür'ün ve Fatih'in) ortak GitHub reposu üzerinden ilerliyor; çalışmaya başlamadan önce `git pull` yap. Verilen kararlar ve mevcut durum aşağıda.
 
 ## Kullanıcılar ve iletişim
 - Ekip 2 kişi, bir hackathondayız (tema: **AI for Campus**). Toplam süre 2 saat, plan: [ROADMAP.md](ROADMAP.md).
@@ -25,6 +25,7 @@ Comple: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birle
 - `report.html` + `js/report.js` — öğrenci ekranı (okulun app'indeki "Sorun Bildir" ekranının taklidi).
 - `admin.html` + `js/admin.js` — yönetim paneli.
 - `index.html` — iki sayfaya link + "Demo'yu sıfırla".
+- `sunum.html` — jüriye gösterilecek 4 slaytlık sunum (sorun → çözüm → iki aşamalı yapay zekâ kararı → öncelikli liste). Bağımsız sayfa, `core.js` kullanmaz, `index.html`'den link yok. Gezinme: ok tuşları / boşluk / tıklama, alttaki noktalar.
 
 ## server.py'de verilmiş kararlar (neden böyle)
 - **Embedding:** fastembed + `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (tarayıcıda kullanılan modelin aynısı), normalize. İlk açılışta ~240 MB `.models/` klasörüne iner, sonra bildirim başına ~20 ms.
@@ -44,16 +45,22 @@ Comple: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birle
 - Proje iskeleti, `core.js`'in tamamı, 41 mock bildirim
 - Öğrenci ekranı: bildirim gönderme, yazarken benzer sorun önerisi (500 ms bekleyerek), sonuç mesajı
 - Panel: özet kartlar (toplam, son 24 saat, açık/işlemde/çözüldü), grafikler (binalara göre, kategoriye göre, son 7 gün; kütüphanesiz düz HTML çubuklar), duruma ve binaya göre filtre (bina çubuğuna tıklamak da süzer), kümeye tıklayınca detay penceresi (öğrenci bildirimleri, benzerlik %, tarih, yapay zekâ/eşik) ve durum butonları, yeni bildirim alan kümeye vurgu, canlı güncelleme
+- Panel listesi: sıralama seçimi (öncelik, bildirim sayısı çoktan aza / azdan çoğa, en yeni, en eski; `admin.js` içindeki `SORTERS`), çözülmüş kümeler her zaman en altta, öncelik çubukları listedeki en yüksek önceliğe göre göreli
+- Arayüz yeniden tasarlandı, uygulamanın adı "Comple" oldu (eski adı Campus Pulse; `.claude/launch.json`'daki yapılandırma adı hâlâ `campus-pulse`)
+- Sunum sayfası (`sunum.html`)
 - Öğrenci formu: gönderim sürerken buton kilitli (çift gönderim yok), hata mesajı gösteriliyor
 - Sunucu: yeni bildirimler `submit_lock` ile sırayla karara girer (aynı anda gelen iki benzer bildirim ayrı küme açmasın diye)
 - `/api/v1/stats` artık `byStatus`, `byBuilding` ([{name, reports, openClusters}]), `daily` (son 7 gün) ve `last24h` da döndürür. Bina, serbest yazılmış konumdan `building_of()` ile çıkarılır ("B Blok / 204", "B204" → "B Blok"; konum boşsa metinden). Kümeler `building` alanıyla gelir.
 - Sayfa Finder'dan (`file://`) açılırsa doğru localhost linkini gösteren uyarı çıkar
+
+**Özgür'ün bilgisayarı (2026-12-04'te repo baştan klonlandı):** `.venv`, `.env`, `.models/` henüz yok. Önce aşağıdaki kurulum komutlarını çalıştır, `.env`'e anahtarı yaz; ilk açılışta model iner.
 
 **Sıradaki işler (öncelik sırasıyla):**
 1. `report.js`: öneride bildirim sayısını da göster (`findSimilar` zaten `reportCount` döndürüyor)
 2. Demo provası (ROADMAP Bölüm 7)
 
 ## Çalıştırma ve doğrulama
+Claude Code'un önizlemesi: `.claude/launch.json` içindeki `campus-pulse` yapılandırması (`preview_start`).
 ```bash
 .venv/bin/python server.py     # ilk kez: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
@@ -73,6 +80,6 @@ Comple: öğrencilerin kampüs sorun bildirimlerini **anlamlarına göre** birle
 
 ## Kod kuralları
 - Kullanıcıdan gelen metni DOM'a **`textContent` ile** yaz, `innerHTML` ile değil (XSS).
-- Tarayıcı tarafına yeni bağımlılık ya da build aracı ekleme (CDN yeter). Sunucu tarafında tek bağımlılık `anthropic` (requirements.txt).
-- Dosya sahipliği (birleştirme çakışmasın diye): A → `server.py`, `js/core.js`, `mock_reports.json`; B → HTML, CSS, `js/report.js`, `js/admin.js`.
+- Tarayıcı tarafına yeni bağımlılık ya da build aracı ekleme (CDN yeter). Sunucu tarafındaki bağımlılıklar `anthropic` ve `fastembed` (requirements.txt); yenisini eklemeden önce sor.
+- Dosya sahipliği (birleştirme çakışmasın diye): A → `server.py`, `js/core.js`, `mock_reports.json`; B → HTML (`sunum.html` dahil), CSS, `js/report.js`, `js/admin.js`.
 - Git: tek dal `main`, GitHub'daki private repo. Küçük ve sık commit; push etmeden önce sayfaların açıldığını kontrol et.
